@@ -1,9 +1,14 @@
 import math
-from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, PlainTextResponse
 
 PAGE = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+
+app = FastAPI()
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
 
 
 def parse_number(text):
@@ -48,38 +53,11 @@ def calculate(a_text, op, b_text):
     return f"결과: {format_number(a)} {op} {format_number(b)} = {format_number(result)}"
 
 
-class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        url = urlparse(self.path)
-
-        if url.path == "/":
-            self.send(PAGE.read_text(encoding="utf-8"), "text/html")
-        elif url.path == "/calculate":
-            query = parse_qs(url.query)
-            message = calculate(
-                query.get("a", [""])[0],
-                query.get("op", [""])[0],
-                query.get("b", [""])[0],
-            )
-            self.send(message, "text/plain")
-        else:
-            self.send_error(404)
-
-    def send(self, text, content_type):
-        body = text.encode("utf-8")
-        self.send_response(200)
-        self.send_header("Content-Type", f"{content_type}; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        # Live Server(5500번 포트)에서 연 페이지도 이 서버를 부를 수 있도록 허용
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.end_headers()
-        self.wfile.write(body)
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return PAGE.read_text(encoding="utf-8")
 
 
-if __name__ == "__main__":
-    server = HTTPServer(("127.0.0.1", 8000), Handler)
-    print("계산기 서버 실행 중: http://127.0.0.1:8000  (종료: Ctrl+C)")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\n서버를 종료합니다.")
+@app.get("/calculate", response_class=PlainTextResponse)
+def calculate_api(a: str = "", op: str = "", b: str = ""):
+    return calculate(a, op, b)

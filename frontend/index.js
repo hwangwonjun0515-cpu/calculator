@@ -1,39 +1,17 @@
-const NUMBER_PATTERN = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
-
-function parseNumber(text) {
-    const trimmed = text.trim();
-    if (!NUMBER_PATTERN.test(trimmed)) return null;
-    const value = Number(trimmed);
-    return Number.isFinite(value) ? value : null;
-}
-
-function calculate(aText, op, bText) {
-    const a = parseNumber(aText);
-    const b = parseNumber(bText);
-    if (a === null || b === null) return "올바른 숫자를 입력해 주세요.";
-
-    let result;
-    if (op === "+") result = a + b;
-    else if (op === "-") result = a - b;
-    else if (op === "*") result = a * b;
-    else if (op === "/") {
-        if (b === 0) return "0으로 나눌 수 없습니다.";
-        result = a / b;
-    } else {
-        return "연산자는 +, -, *, / 만 가능합니다.";
-    }
-
-    if (!Number.isFinite(result)) return "결과가 너무 커서 계산할 수 없습니다.";
-
-    return `결과: ${a} ${op} ${b} = ${result}`;
-}
-
-document.getElementById("calculator").addEventListener("submit", (event) => {
+document.getElementById("calculator").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.target;
-    document.getElementById("result").textContent = calculate(
-        form.a.value,
-        form.op.value,
-        form.b.value
-    );
+    const result = document.getElementById("result");
+    const params = new URLSearchParams({
+        a: form.a.value,
+        op: form.op.value,
+        b: form.b.value,
+    });
+
+    try {
+        const response = await fetch("http://127.0.0.1:8000/calculate?" + params);
+        result.textContent = await response.text();
+    } catch {
+        result.textContent = "계산 서버가 꺼져 있습니다. 터미널에서 cd backend 후 python -B -m uvicorn main:app --port 8000 을 실행해 주세요.";
+    }
 });
